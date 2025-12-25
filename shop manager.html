@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shop Manager Pro - LKR Edition</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; padding: 20px; }
+        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        input { padding: 10px; margin: 5px; border: 1px solid #ddd; border-radius: 5px; width: 40%; }
+        button { padding: 8px 12px; border: none; border-radius: 5px; cursor: pointer; color: white; font-weight: bold; margin: 2px; }
+        .btn-green { background: #28a745; }
+        .btn-blue { background: #007bff; }
+        .btn-yellow { background: #ffc107; color: black; }
+        .btn-red { background: #dc3545; }
+        .btn-black { background: #333; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #eee; padding: 10px; text-align: left; }
+        
+        .stock-low { border-left: 5px solid #dc3545; background-color: #fce8e6; }
+        .stock-medium { border-left: 5px solid #ffc107; background-color: #fff4e5; }
+        .stock-good { border-left: 5px solid #28a745; background-color: #e6f4ea; }
+
+        .stats { display: flex; justify-content: space-around; margin-bottom: 10px; gap: 5px; }
+        .stat-item { text-align: center; background: #e9ecef; padding: 10px; border-radius: 5px; width: 24%; cursor: pointer; }
+        .stat-item.active { background: #007bff; color: white; }
+        .settings-input { width: 60px !important; }
+        .sell-input { width: 50px !important; padding: 5px !important; border: 1px solid #aaa; }
+        .graph-actions { margin-top: 10px; display: flex; justify-content: center; gap: 10px; border-top: 1px solid #eee; padding-top: 10px; }
+    /* TOP AD/PLAY AREA STYLE */
+        .top-ad-area {
+            background: #ffffff;
+            border: 2px dashed #007bff; /* Dashed border to indicate a placeholder */
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+            text-align: center;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #555;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        /* Styling for the new Sell Quantity input boxes */
+        .sell-qty-box { 
+            width: 60px !important; 
+            padding: 5px !important; 
+            margin: 0 5px 0 0 !important; 
+            display: inline-block; 
+            border: 1px solid #ccc; 
+            border-radius: 4px;
+        }</style>
+</head>
+<body>
+<div style="max-width: 1200px; margin: auto;">
+    <div class="top-ad-area" id="topBanner">
+        <div>
+            <span style="color: #28a745;">📢 PROMO:</span> 
+            Buy 10 items of any stock and get a 5% discount! 
+            <br>
+            <small style="color: #888;">(Place your AdSense code or Banner image here)</small>
+        </div>
+    </div>
+    
+    ...
+
+<div style="max-width: 1200px; margin: auto;">
+    <h1>🏪 Shop Manager Pro (LKR)</h1>
+
+    <div class="grid">
+        <div class="card">
+            <h3>Add Product</h3>
+            <input type="text" id="name" placeholder="Name">
+            <input type="number" id="qty" placeholder="Quantity">
+            <input type="number" id="cost" placeholder="Cost (LKR)">
+            <input type="number" id="price" placeholder="Price (LKR)">
+            <button class="btn-green" style="width:100%; margin-top:10px;" onclick="addItem()">Add to Stock</button>
+            <hr>
+            <h3>Stock Alerts</h3>
+            <label>🔴 Low < </label><input type="number" id="lowLevel" class="settings-input" onchange="updateSettings()">
+            <label>🟡 Mid < </label><input type="number" id="midLevel" class="settings-input" onchange="updateSettings()">
+        </div>
+
+        <div class="card">
+            <h3>Profit & Loss (LKR)</h3>
+            <div class="stats">
+                <div class="stat-item active" id="btnToday" onclick="changeMode('today')">Daily</div>
+                <div class="stat-item" id="btnWeek" onclick="changeMode('week')">Weekly</div>
+                <div class="stat-item" id="btnMonth" onclick="changeMode('month')">Monthly</div>
+                <div class="stat-item" id="btnYear" onclick="changeMode('year')">Yearly</div>
+            </div>
+            <canvas id="myChart" height="150"></canvas>
+            
+            <div class="graph-actions">
+                <button class="btn-red" onclick="deleteGraphData()">🗑️ Delete Current Graph Data</button>
+                <button class="btn-green" onclick="recoverGraphData()">🔄 Recover Deleted Data</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Inventory</h3>
+        <div style="margin-bottom: 10px;">
+            <button class="btn-blue" onclick="downloadPDF()">Download PDF</button>
+            <button class="btn-black" onclick="restorePDF()">Restore Deleted PDF (History)</button>
+        </div>
+        <table>
+            <thead>
+                <tr><th>Product</th><th>Stock</th><th>Price</th><th>Net Profit</th><th>Action</th></tr>
+            </thead>
+            <tbody id="stockTable"></tbody>
+        </table>
+    </div>
+
+    <div class="card" style="background: #fffafa; border: 1px solid #f5c6cb;">
+        <h3 style="color: #721c24;">♻️ Recycle Bin (Deleted Products)</h3>
+        <table>
+            <thead>
+                <tr><th>Product</th><th>Stock</th><th>Action</th></tr>
+            </thead>
+            <tbody id="trashTable"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let db = JSON.parse(localStorage.getItem('shopData')) || { 
+        inv: [], sales: [], trash: [], salesTrash: [], config: { low: 5, mid: 15 } 
+    };
+    
+    let chart;
+    let currentMode = 'today';
+
+    function init() {
+        document.getElementById('lowLevel').value = db.config.low;
+        document.getElementById('midLevel').value = db.config.mid;
+        render();
+    }
+
+    function save() { 
+        localStorage.setItem('shopData', JSON.stringify(db)); 
+        render(); 
+    }
+    
+    function updateSettings() {
+        db.config.low = parseInt(document.getElementById('lowLevel').value) || 5;
+        db.config.mid = parseInt(document.getElementById('midLevel').value) || 15;
+        save();
+    }
+
+    function addItem() {
+        const n = document.getElementById('name').value;
+        const q = parseInt(document.getElementById('qty').value);
+        const c = parseFloat(document.getElementById('cost').value);
+        const p = parseFloat(document.getElementById('price').value);
+        if(n && !isNaN(q)) { 
+            db.inv.push({ n, q, c, p }); 
+            document.getElementById('name').value = '';
+            document.getElementById('qty').value = '';
+            save(); 
+        }
+    }
+
+    // --- CRITICAL FIX HERE ---
+    function sellItem(index, buttonElement) {
+        // Find the input field that is in the same cell as the button
+        const row = buttonElement.parentElement;
+        const inputField = row.querySelector('.sell-input');
+        const quantityToSell = parseInt(inputField.value);
+
+        if (isNaN(quantityToSell) || quantityToSell <= 0) {
+            alert("Enter a valid quantity");
+            return;
+        }
+
+        if (db.inv[index].q >= quantityToSell) {
+            db.inv[index].q -= quantityToSell;
+            const profitPerItem = db.inv[index].p - db.inv[index].c;
+            
+            // Record each sale for accurate graph time-stamping
+            for (let i = 0; i < quantityToSell; i++) {
+                db.sales.push({ 
+                    n: db.inv[index].n, 
+                    p: profitPerItem, 
+                    d: new Date().toISOString() 
+                });
+            }
+            save();
+        } else {
+            alert("Not enough stock available!");
+        }
+    }
+
+    function moveToTrash(i) {
+        db.trash.push(db.inv.splice(i, 1)[0]);
+        save();
+    }
+
+    function restoreItem(i) {
+        db.inv.push(db.trash.splice(i, 1)[0]);
+        save();
+    }
+
+    function permDelete(i) {
+        if(confirm("Are you sure?")) { db.trash.splice(i, 1); save(); }
+    }
+
+    function deleteGraphData() {
+        const now = new Date();
+        db.sales = db.sales.filter(s => {
+            const sd = new Date(s.d);
+            let match = false;
+            if(currentMode === 'today') match = sd.toDateString() === now.toDateString();
+            else if(currentMode === 'week') match = (now - sd) < (7 * 24 * 60 * 60 * 1000);
+            else if(currentMode === 'month') match = sd.getMonth() === now.getMonth() && sd.getFullYear() === now.getFullYear();
+            else if(currentMode === 'year') match = sd.getFullYear() === now.getFullYear();
+            if(match) {
+                if(!db.salesTrash) db.salesTrash = [];
+                db.salesTrash.push(s);
+                return false;
+            }
+            return true;
+        });
+        save();
+    }
+
+    function recoverGraphData() {
+        if(!db.salesTrash || db.salesTrash.length === 0) return;
+        db.sales = [...db.sales, ...db.salesTrash];
+        db.salesTrash = [];
+        save();
+    }
+
+    function changeMode(mode) {
+        currentMode = mode;
+        document.querySelectorAll('.stat-item').forEach(el => el.classList.remove('active'));
+        document.getElementById('btn' + mode.charAt(0).toUpperCase() + mode.slice(1)).classList.add('active');
+        updateStats();
+    }
+
+    function render() {
+        const table = document.getElementById('stockTable'); 
+        table.innerHTML = '';
+        db.inv.forEach((item, i) => {
+            let cls = item.q < db.config.low ? 'stock-low' : (item.q < db.config.mid ? 'stock-medium' : 'stock-good');
+            let net = db.sales.filter(s => s.n === item.n).reduce((a,b)=>a+b.p, 0);
+            
+            let tr = document.createElement('tr');
+            tr.className = cls;
+            tr.innerHTML = `
+                <td>${item.n}</td>
+                <td>${item.q}</td>
+                <td>${item.p}</td>
+                <td>${net.toFixed(2)}</td>
+                <td>
+                    <input type="number" class="sell-input" value="1" min="1">
+                    <button class="btn-yellow" onclick="sellItem(${i}, this)">Sell</button>
+                    <button class="btn-red" onclick="moveToTrash(${i})">Delete</button>
+                </td>
+            `;
+            table.appendChild(tr);
+        });
+
+        const trashTable = document.getElementById('trashTable'); 
+        trashTable.innerHTML = '';
+        db.trash.forEach((item, i) => {
+            trashTable.innerHTML += `<tr><td>${item.n}</td><td>${item.q}</td>
+                <td>
+                    <button class="btn-green" onclick="restoreItem(${i})">Restore</button>
+                    <button class="btn-black" onclick="permDelete(${i})">Delete Forever</button>
+                </td></tr>`;
+        });
+        updateStats();
+    }
+
+    function updateStats() {
+        const now = new Date();
+        let labels = [], data = [];
+        if(currentMode === 'today') {
+            for(let i=0; i<24; i++) labels.push(i.toString().padStart(2, '0') + ":00");
+            data = labels.map((l, h) => db.sales.filter(s => {
+                let d = new Date(s.d);
+                return d.getHours() === h && d.toDateString() === now.toDateString();
+            }).reduce((a,b)=>a+b.p, 0));
+        } 
+        else if(currentMode === 'week') {
+            labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+            let startOfWeek = new Date(now);
+            startOfWeek.setDate(now.getDate() - (now.getDay() === 0 ? 6 : now.getDay() - 1));
+            data = labels.map((l, i) => {
+                let d = new Date(startOfWeek); d.setDate(startOfWeek.getDate() + i);
+                return db.sales.filter(s => new Date(s.d).toDateString() === d.toDateString()).reduce((a,b)=>a+b.p, 0);
+            });
+        } 
+        else if(currentMode === 'month') {
+            labels = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+            data = labels.map((l, i) => db.sales.filter(s => new Date(s.d).getMonth() === i && new Date(s.d).getFullYear() === now.getFullYear()).reduce((a,b)=>a+b.p, 0));
+        } 
+        else if(currentMode === 'year') {
+            let startYear = now.getFullYear() - 2;
+            for(let i=0; i<5; i++) labels.push(startYear + i);
+            data = labels.map(y => db.sales.filter(s => new Date(s.d).getFullYear() === y).reduce((a,b)=>a+b.p, 0));
+        }
+        if(chart) chart.destroy();
+        const ctx = document.getElementById('myChart');
+        if(ctx) {
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: { labels, datasets: [{ label:'Net Profit (LKR)', data, borderColor:'#007bff', backgroundColor: 'rgba(0,123,255,0.1)', fill: true, tension: 0.3 }] },
+                options: { scales: { y: { beginAtZero: true, ticks: { callback: (v) => 'LKR ' + v } } } }
+            });
+        }
+    }
+
+    function downloadPDF() {
+        const { jsPDF } = window.jspdf; const doc = new jsPDF();
+        doc.text("Current Inventory Report", 14, 15);
+        doc.autoTable({ head: [['Name', 'Qty', 'Cost', 'Price']], body: db.inv.map(i => [i.n, i.q, i.c, i.p]) });
+        doc.save("Report.pdf");
+    }
+
+    function restorePDF() {
+        const { jsPDF } = window.jspdf; const doc = new jsPDF();
+        doc.text("All-Time Sales History Report", 14, 15);
+        const allSales = [...db.sales, ...(db.salesTrash || [])];
+        const rows = allSales.map(s => [s.n, new Date(s.d).toLocaleString(), s.p.toFixed(2)]);
+        doc.autoTable({ head: [['Product', 'Sale Date', 'Profit (LKR)']], body: rows });
+        doc.save("Full_Sales_History.pdf");
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>
